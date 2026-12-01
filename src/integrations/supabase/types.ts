@@ -198,6 +198,77 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_budget: {
+        Row: {
+          cap_micros: number
+          key: string
+          reserved_micros: number
+          spent_micros: number
+          updated_at: string
+        }
+        Insert: {
+          cap_micros?: number
+          key: string
+          reserved_micros?: number
+          spent_micros?: number
+          updated_at?: string
+        }
+        Update: {
+          cap_micros?: number
+          key?: string
+          reserved_micros?: number
+          spent_micros?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      ai_budget_ledger: {
+        Row: {
+          actual_micros: number | null
+          created_at: string
+          evidence: string | null
+          key: string
+          model: string | null
+          request_id: string
+          state: string
+          tag: string | null
+          updated_at: string
+          worst_micros: number
+        }
+        Insert: {
+          actual_micros?: number | null
+          created_at?: string
+          evidence?: string | null
+          key: string
+          model?: string | null
+          request_id: string
+          state: string
+          tag?: string | null
+          updated_at?: string
+          worst_micros: number
+        }
+        Update: {
+          actual_micros?: number | null
+          created_at?: string
+          evidence?: string | null
+          key?: string
+          model?: string | null
+          request_id?: string
+          state?: string
+          tag?: string | null
+          updated_at?: string
+          worst_micros?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_budget_ledger_key_fkey"
+            columns: ["key"]
+            isOneToOne: false
+            referencedRelation: "ai_budget"
+            referencedColumns: ["key"]
+          },
+        ]
+      }
       ai_providers: {
         Row: {
           api_key: string | null
@@ -4538,6 +4609,164 @@ export type Database = {
           },
         ]
       }
+      lead_bot_attempt_events: {
+        Row: {
+          attempt_id: string
+          code: string | null
+          event_type: string
+          http_status: number | null
+          id: number
+          recorded_at: string
+        }
+        Insert: {
+          attempt_id: string
+          code?: string | null
+          event_type: string
+          http_status?: number | null
+          id?: never
+          recorded_at?: string
+        }
+        Update: {
+          attempt_id?: string
+          code?: string | null
+          event_type?: string
+          http_status?: number | null
+          id?: never
+          recorded_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_bot_attempt_events_attempt_id_fkey"
+            columns: ["attempt_id"]
+            isOneToOne: false
+            referencedRelation: "lead_bot_attempts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lead_bot_attempts: {
+        Row: {
+          actor_id: string | null
+          attempt_order: number
+          created_at: string
+          endpoint: string | null
+          failure_class: string | null
+          flow_failed: boolean
+          flow_state: string
+          http_status: number | null
+          id: string
+          lead_id: string
+          provider_accepted_at: string | null
+          resend_claim_id: string | null
+          result_code: string | null
+          search_id: string | null
+          source: string
+          state: string
+          updated_at: string
+        }
+        Insert: {
+          actor_id?: string | null
+          attempt_order?: never
+          created_at?: string
+          endpoint?: string | null
+          failure_class?: string | null
+          flow_failed?: boolean
+          flow_state?: string
+          http_status?: number | null
+          id?: string
+          lead_id: string
+          provider_accepted_at?: string | null
+          resend_claim_id?: string | null
+          result_code?: string | null
+          search_id?: string | null
+          source: string
+          state?: string
+          updated_at?: string
+        }
+        Update: {
+          actor_id?: string | null
+          attempt_order?: never
+          created_at?: string
+          endpoint?: string | null
+          failure_class?: string | null
+          flow_failed?: boolean
+          flow_state?: string
+          http_status?: number | null
+          id?: string
+          lead_id?: string
+          provider_accepted_at?: string | null
+          resend_claim_id?: string | null
+          result_code?: string | null
+          search_id?: string | null
+          source?: string
+          state?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_bot_attempts_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lead_bot_attempts_resend_claim_id_fkey"
+            columns: ["resend_claim_id"]
+            isOneToOne: false
+            referencedRelation: "lead_laudo_resend_claims"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lead_bot_attempts_search_id_fkey"
+            columns: ["search_id"]
+            isOneToOne: false
+            referencedRelation: "viability_searches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lead_laudo_resend_claims: {
+        Row: {
+          created_at: string
+          fail_reason: string | null
+          id: string
+          lead_id: string
+          requested_by: string | null
+          search_id: string | null
+          state: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          fail_reason?: string | null
+          id?: string
+          lead_id: string
+          requested_by?: string | null
+          search_id?: string | null
+          state: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          fail_reason?: string | null
+          id?: string
+          lead_id?: string
+          requested_by?: string | null
+          search_id?: string | null
+          state?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_laudo_resend_claims_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lead_remarketing_campaigns: {
         Row: {
           body: string | null
@@ -4649,6 +4878,7 @@ export type Database = {
         Row: {
           address: string | null
           assigned_to: string | null
+          business_area: string | null
           city: string | null
           company_name: string | null
           converted_at: string | null
@@ -4678,6 +4908,7 @@ export type Database = {
         Insert: {
           address?: string | null
           assigned_to?: string | null
+          business_area?: string | null
           city?: string | null
           company_name?: string | null
           converted_at?: string | null
@@ -4707,6 +4938,7 @@ export type Database = {
         Update: {
           address?: string | null
           assigned_to?: string | null
+          business_area?: string | null
           city?: string | null
           company_name?: string | null
           converted_at?: string | null
@@ -4820,6 +5052,48 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      marcas_ia_budget: {
+        Row: {
+          id: boolean
+          spent_cents: number
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          spent_cents?: number
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          spent_cents?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      marcas_ia_spend_log: {
+        Row: {
+          action: string
+          created_at: string
+          id: number
+          reserved_cents: number
+          session_id: string
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          id?: never
+          reserved_cents: number
+          session_id: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          id?: never
+          reserved_cents?: number
+          session_id?: string
+        }
+        Relationships: []
       }
       marketing_ab_tests: {
         Row: {
@@ -6076,6 +6350,72 @@ export type Database = {
         }
         Relationships: []
       }
+      promo_cert_claim_history: {
+        Row: {
+          at: string
+          contract_id: string
+          event: string
+          evidence: string | null
+          hash: string
+          id: number
+          prev_detail: string | null
+          prev_state: string | null
+          proof_sha256: string | null
+        }
+        Insert: {
+          at?: string
+          contract_id: string
+          event: string
+          evidence?: string | null
+          hash: string
+          id?: number
+          prev_detail?: string | null
+          prev_state?: string | null
+          proof_sha256?: string | null
+        }
+        Update: {
+          at?: string
+          contract_id?: string
+          event?: string
+          evidence?: string | null
+          hash?: string
+          id?: number
+          prev_detail?: string | null
+          prev_state?: string | null
+          proof_sha256?: string | null
+        }
+        Relationships: []
+      }
+      promo_cert_claims: {
+        Row: {
+          attempts: number
+          claimed_at: string
+          contract_id: string
+          detail: string | null
+          hash: string
+          state: string
+          updated_at: string
+        }
+        Insert: {
+          attempts?: number
+          claimed_at?: string
+          contract_id: string
+          detail?: string | null
+          hash: string
+          state: string
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          claimed_at?: string
+          contract_id?: string
+          detail?: string | null
+          hash?: string
+          state?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       promotion_expiration_logs: {
         Row: {
           contract_ids: Json | null
@@ -6238,6 +6578,8 @@ export type Database = {
           process_number_rpi: string | null
           proximo_prazo_critico: string | null
           rpi_entry_id: string | null
+          rpi_followup_due_date: string | null
+          rpi_followup_start_date: string | null
           rpi_link: string | null
           rpi_number: string | null
           stale_since: string | null
@@ -6273,6 +6615,8 @@ export type Database = {
           process_number_rpi?: string | null
           proximo_prazo_critico?: string | null
           rpi_entry_id?: string | null
+          rpi_followup_due_date?: string | null
+          rpi_followup_start_date?: string | null
           rpi_link?: string | null
           rpi_number?: string | null
           stale_since?: string | null
@@ -6308,6 +6652,8 @@ export type Database = {
           process_number_rpi?: string | null
           proximo_prazo_critico?: string | null
           rpi_entry_id?: string | null
+          rpi_followup_due_date?: string | null
+          rpi_followup_start_date?: string | null
           rpi_link?: string | null
           rpi_number?: string | null
           stale_since?: string | null
@@ -6319,7 +6665,7 @@ export type Database = {
           {
             foreignKeyName: "publicacoes_marcas_process_id_fkey"
             columns: ["process_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "brand_processes"
             referencedColumns: ["id"]
           },
@@ -7094,26 +7440,71 @@ export type Database = {
       viability_searches: {
         Row: {
           brand_name: string
+          brand_stage: string | null
           business_area: string
           created_at: string | null
+          email: string | null
+          full_name: string | null
+          hook_token_expires_at: string | null
+          hook_token_hash: string | null
           id: string
           ip_hash: string | null
+          laudo_delivered_at: string | null
+          laudo_email_at: string | null
+          laudo_email_provider_id: string | null
+          laudo_email_status: string | null
+          laudo_path: string | null
+          laudo_token_expires_at: string | null
+          laudo_token_hash: string | null
+          phone: string | null
+          prefill_token_expires_at: string | null
+          prefill_token_hash: string | null
           result_level: string | null
         }
         Insert: {
           brand_name: string
+          brand_stage?: string | null
           business_area: string
           created_at?: string | null
+          email?: string | null
+          full_name?: string | null
+          hook_token_expires_at?: string | null
+          hook_token_hash?: string | null
           id?: string
           ip_hash?: string | null
+          laudo_delivered_at?: string | null
+          laudo_email_at?: string | null
+          laudo_email_provider_id?: string | null
+          laudo_email_status?: string | null
+          laudo_path?: string | null
+          laudo_token_expires_at?: string | null
+          laudo_token_hash?: string | null
+          phone?: string | null
+          prefill_token_expires_at?: string | null
+          prefill_token_hash?: string | null
           result_level?: string | null
         }
         Update: {
           brand_name?: string
+          brand_stage?: string | null
           business_area?: string
           created_at?: string | null
+          email?: string | null
+          full_name?: string | null
+          hook_token_expires_at?: string | null
+          hook_token_hash?: string | null
           id?: string
           ip_hash?: string | null
+          laudo_delivered_at?: string | null
+          laudo_email_at?: string | null
+          laudo_email_provider_id?: string | null
+          laudo_email_status?: string | null
+          laudo_path?: string | null
+          laudo_token_expires_at?: string | null
+          laudo_token_hash?: string | null
+          phone?: string | null
+          prefill_token_expires_at?: string | null
+          prefill_token_hash?: string | null
           result_level?: string | null
         }
         Relationships: []
@@ -7412,6 +7803,150 @@ export type Database = {
         }
         Relationships: []
       }
+      wm_form_control1509: {
+        Row: {
+          admitted: number
+          capture_fail: number
+          day_limit: number
+          day_used: number
+          day_window: number
+          denied_capacity: number
+          denied_disabled: number
+          denied_rate: number
+          enabled: boolean
+          last_code: string | null
+          last_event_at: string | null
+          minute_limit: number
+          minute_used: number
+          minute_window: number
+          parse_fail: number
+          row_limit: number
+          singleton: boolean
+        }
+        Insert: {
+          admitted?: number
+          capture_fail?: number
+          day_limit: number
+          day_used?: number
+          day_window?: number
+          denied_capacity?: number
+          denied_disabled?: number
+          denied_rate?: number
+          enabled?: boolean
+          last_code?: string | null
+          last_event_at?: string | null
+          minute_limit: number
+          minute_used?: number
+          minute_window?: number
+          parse_fail?: number
+          row_limit: number
+          singleton?: boolean
+        }
+        Update: {
+          admitted?: number
+          capture_fail?: number
+          day_limit?: number
+          day_used?: number
+          day_window?: number
+          denied_capacity?: number
+          denied_disabled?: number
+          denied_rate?: number
+          enabled?: boolean
+          last_code?: string | null
+          last_event_at?: string | null
+          minute_limit?: number
+          minute_used?: number
+          minute_window?: number
+          parse_fail?: number
+          row_limit?: number
+          singleton?: boolean
+        }
+        Relationships: []
+      }
+      wm_form_journeys1055: {
+        Row: {
+          acceptance_state: string
+          brand_name: string
+          business_area: string
+          checkout_fingerprint: string | null
+          checkout_observed: boolean
+          created_at: string
+          email: string
+          full_name: string
+          id: string
+          initial_fingerprint: string
+          phone: string
+          producer_contract_id: string | null
+          producer_lead_id: string | null
+          proof_digest: string
+          source: string
+        }
+        Insert: {
+          acceptance_state?: string
+          brand_name: string
+          business_area: string
+          checkout_fingerprint?: string | null
+          checkout_observed?: boolean
+          created_at?: string
+          email: string
+          full_name: string
+          id: string
+          initial_fingerprint: string
+          phone: string
+          producer_contract_id?: string | null
+          producer_lead_id?: string | null
+          proof_digest: string
+          source?: string
+        }
+        Update: {
+          acceptance_state?: string
+          brand_name?: string
+          business_area?: string
+          checkout_fingerprint?: string | null
+          checkout_observed?: boolean
+          created_at?: string
+          email?: string
+          full_name?: string
+          id?: string
+          initial_fingerprint?: string
+          phone?: string
+          producer_contract_id?: string | null
+          producer_lead_id?: string | null
+          proof_digest?: string
+          source?: string
+        }
+        Relationships: []
+      }
+      wm_form_submission_tracking1625: {
+        Row: {
+          action_id: string | null
+          admitted_at: string
+          contract_id: string
+          journey_id: string
+          receipt: string | null
+          signature_event_at: string | null
+          signature_source: string | null
+        }
+        Insert: {
+          action_id?: string | null
+          admitted_at?: string
+          contract_id: string
+          journey_id: string
+          receipt?: string | null
+          signature_event_at?: string | null
+          signature_source?: string | null
+        }
+        Update: {
+          action_id?: string | null
+          admitted_at?: string
+          contract_id?: string
+          journey_id?: string
+          receipt?: string | null
+          signature_event_at?: string | null
+          signature_source?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -7519,6 +8054,48 @@ export type Database = {
       admin_invoices_totals: {
         Args: { p_from?: string; p_owner?: string; p_to?: string }
         Returns: Json
+      }
+      ai_budget_mark_stale: {
+        Args: { p_evidence: string; p_key: string; p_min_age: string }
+        Returns: number
+      }
+      ai_budget_reconcile: {
+        Args: {
+          p_actual_micros: number
+          p_evidence: string
+          p_request_id: string
+        }
+        Returns: string
+      }
+      ai_budget_reserve: {
+        Args: {
+          p_key: string
+          p_model: string
+          p_request_id: string
+          p_tag: string
+          p_worst_micros: number
+        }
+        Returns: string
+      }
+      ai_budget_settle: {
+        Args: {
+          p_actual_micros: number
+          p_evidence: string
+          p_request_id: string
+        }
+        Returns: string
+      }
+      ai_budget_status: {
+        Args: { p_key: string }
+        Returns: {
+          cap_micros: number
+          oldest_open_age: string
+          reserved_count: number
+          reserved_micros: number
+          spent_micros: number
+          uncertain_count: number
+          uncertain_micros: number
+        }[]
       }
       annuity_claim_items: {
         Args: { p_campaign: string; p_limit: number }
@@ -7862,6 +8439,76 @@ export type Database = {
         Returns: string
       }
       get_class_ranking: { Args: never; Returns: Json }
+      get_client_process_lookup: {
+        Args: { p_process_number: string }
+        Returns: {
+          brand_name: string | null
+          class_status: string | null
+          created_at: string
+          current_status: string | null
+          detail_status: string | null
+          expiry_date: string | null
+          filing_date: string | null
+          grant_date: string | null
+          holder: string | null
+          id: string
+          last_error_at: string | null
+          last_error_code: string | null
+          legal_representative: string | null
+          lookup_status: string
+          nature: string | null
+          ncl_class: string | null
+          presentation: string | null
+          priority_date: string | null
+          process_number: string
+          queried_at: string | null
+          source: string | null
+          source_url: string | null
+          specification: string | null
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "rpi_process_lookups"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      get_client_process_lookups: {
+        Args: never
+        Returns: {
+          brand_name: string | null
+          class_status: string | null
+          created_at: string
+          current_status: string | null
+          detail_status: string | null
+          expiry_date: string | null
+          filing_date: string | null
+          grant_date: string | null
+          holder: string | null
+          id: string
+          last_error_at: string | null
+          last_error_code: string | null
+          legal_representative: string | null
+          lookup_status: string
+          nature: string | null
+          ncl_class: string | null
+          presentation: string | null
+          priority_date: string | null
+          process_number: string
+          queried_at: string | null
+          source: string | null
+          source_url: string | null
+          specification: string | null
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "rpi_process_lookups"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       has_current_user_role: {
         Args: { _role: Database["public"]["Enums"]["app_role"] }
         Returns: boolean
@@ -7912,6 +8559,16 @@ export type Database = {
         Args: { _meeting_id: string; _user_id: string }
         Returns: boolean
       }
+      marcas_ia_spend: {
+        Args: {
+          p_action: string
+          p_amount_cents: number
+          p_cap_session_cents: number
+          p_cap_total_cents: number
+          p_session_id: string
+        }
+        Returns: Json
+      }
       merge_duplicate_clients: {
         Args: { keep_id: string; merge_id: string }
         Returns: undefined
@@ -7923,6 +8580,410 @@ export type Database = {
         Returns: {
           id: string
         }[]
+      }
+      promo_access_budget: {
+        Args: { _kind: string; _limit: number }
+        Returns: boolean
+      }
+      promo_access_check: {
+        Args: { _hash: string; _order: string }
+        Returns: boolean
+      }
+      promo_access_contact_confirm: {
+        Args: { _code_hash: string; _order: string }
+        Returns: boolean
+      }
+      promo_access_contact_start: {
+        Args: {
+          _channel: string
+          _code_hash: string
+          _contact_hash: string
+          _order: string
+          _ttl_min: number
+        }
+        Returns: Json
+      }
+      promo_access_contact_state: { Args: { _order: string }; Returns: boolean }
+      promo_access_cr_peek: { Args: { _contact_hash: string }; Returns: Json }
+      promo_access_cr_start: {
+        Args: {
+          _code_hash: string
+          _contact_hash: string
+          _nonce_hash: string
+          _ttl_min: number
+        }
+        Returns: Json
+      }
+      promo_access_cr_verify: {
+        Args: {
+          _code_hash: string
+          _contact_hash: string
+          _gens: number[]
+          _new_hashes: string[]
+          _nonce_hash: string
+          _orders: string[]
+          _ttl_days: number
+        }
+        Returns: Json
+      }
+      promo_access_gen: { Args: { _order: string }; Returns: Json }
+      promo_access_issue: {
+        Args: { _hash: string; _order: string; _ttl_days: number }
+        Returns: string
+      }
+      promo_access_recovery_start: {
+        Args: { _code_hash: string; _order: string; _ttl_min: number }
+        Returns: Json
+      }
+      promo_access_recovery_verify: {
+        Args: {
+          _code_hash: string
+          _expect_gen: number
+          _new_hash: string
+          _order: string
+          _ttl_days: number
+        }
+        Returns: string
+      }
+      promo_ai28_claim: {
+        Args: { _key: string; _owner: string }
+        Returns: Json
+      }
+      promo_ai28_finish: {
+        Args: { _key: string; _owner: string; _result: Json }
+        Returns: boolean
+      }
+      promo_ai28_take: {
+        Args: { _key: string; _owner: string }
+        Returns: boolean
+      }
+      promo_ai29_claim: {
+        Args: { _key: string; _owner: string }
+        Returns: Json
+      }
+      promo_ai29_finish: {
+        Args: { _key: string; _owner: string; _result: Json }
+        Returns: boolean
+      }
+      promo_ai29_take: {
+        Args: { _key: string; _owner: string }
+        Returns: boolean
+      }
+      promo_ai30_claim: {
+        Args: { _key: string; _owner: string }
+        Returns: Json
+      }
+      promo_ai30_finish: {
+        Args: { _key: string; _owner: string; _result: Json }
+        Returns: boolean
+      }
+      promo_ai30_take: {
+        Args: { _key: string; _owner: string }
+        Returns: boolean
+      }
+      promo_cert_claim: { Args: { _contract: string }; Returns: string }
+      promo_cert_mark: {
+        Args: { _contract: string; _detail?: string; _state: string }
+        Returns: string
+      }
+      promo_cert_reclaim: { Args: { _contract: string }; Returns: string }
+      promo_cert_reconcile: {
+        Args: { _contract: string; _evidence: string; _proof_sha256: string }
+        Returns: string
+      }
+      promo_cert_status: { Args: { _contract: string }; Returns: Json }
+      promo_crm_lookup: { Args: { _reference: string }; Returns: Json }
+      promo_current_template: { Args: never; Returns: Json }
+      promo_ensure_crm: { Args: { _order: string }; Returns: Json }
+      promo_event_classify:
+        | { Args: { _customer: string; _payment: string }; Returns: string }
+        | {
+            Args: { _customer: string; _payment: string; _ref: string }
+            Returns: string
+          }
+      promo_financial_webhook_alert_ack: {
+        Args: { _id: number; _note: string }
+        Returns: boolean
+      }
+      promo_financial_webhook_alert_outbox_mark: {
+        Args: { _error: string; _id: number; _ok: boolean }
+        Returns: boolean
+      }
+      promo_financial_webhook_alert_outbox_pending: {
+        Args: never
+        Returns: {
+          alert_id: number
+          attempts: number
+          created_at: string
+          detail: string
+          id: number
+          kind: string
+        }[]
+      }
+      promo_financial_webhook_alerts_open: {
+        Args: never
+        Returns: {
+          detail: string
+          event_id: string
+          id: number
+          kind: string
+          last_seen: string
+          opened_at: string
+        }[]
+      }
+      promo_financial_webhook_attention: { Args: never; Returns: Json }
+      promo_financial_webhook_backlog: {
+        Args: never
+        Returns: {
+          n: number
+          oldest_received: string
+          scope: string
+          status: string
+          with_warning: number
+        }[]
+      }
+      promo_financial_webhook_claim: {
+        Args: { _lease: string }
+        Returns: unknown[]
+        SetofOptions: {
+          from: "*"
+          to: "financial_webhook_router_inbox"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      promo_financial_webhook_effect_manifest: {
+        Args: { _event: string }
+        Returns: {
+          attempt_claimed_at: string
+          effect_key: string
+          essential: boolean
+          ever_ok: boolean
+        }[]
+      }
+      promo_financial_webhook_enqueue: {
+        Args: { _event: string; _hash: string; _payload: Json }
+        Returns: boolean
+      }
+      promo_financial_webhook_finish: {
+        Args: {
+          _error?: string
+          _event: string
+          _lease: string
+          _scope: string
+          _state: string
+        }
+        Returns: boolean
+      }
+      promo_financial_webhook_heartbeat: {
+        Args: { _error: string; _ok: boolean }
+        Returns: undefined
+      }
+      promo_financial_webhook_note: {
+        Args: { _event: string; _note: string }
+        Returns: boolean
+      }
+      promo_financial_webhook_reconcile: {
+        Args: {
+          _attempt_claimed_at: string
+          _by: string
+          _effects: Json
+          _event: string
+          _outcome: string
+          _scope?: string
+        }
+        Returns: string
+      }
+      promo_financial_webhook_record_effects: {
+        Args: { _effects: Json; _event: string }
+        Returns: number
+      }
+      promo_financial_webhook_requeue: {
+        Args: { _event: string; _note: string; _replay_acknowledged: boolean }
+        Returns: boolean
+      }
+      promo_financial_webhook_status: { Args: never; Returns: Json }
+      promo_financial_webhook_watchdog: { Args: never; Returns: number }
+      promo_protocol_bytes: {
+        Args: { _document: string; _order: string }
+        Returns: Json
+      }
+      promo_protocol_upload: {
+        Args: { _order: string; _pdf_base64: string; _protocol: string }
+        Returns: Json
+      }
+      promo_rate_take: { Args: { _key: string }; Returns: boolean }
+      promo_state_cas: {
+        Args: { _payload: Json; _version: number }
+        Returns: boolean
+      }
+      promo_state_read: { Args: never; Returns: Json }
+      promo_weekly_apply_provider_state: {
+        Args: {
+          _billing: string
+          _customer: string
+          _payment: string
+          _reference: string
+          _status: string
+          _token: string
+          _value_cents: number
+        }
+        Returns: string
+      }
+      promo_weekly_attempt_uncertain: {
+        Args: { _number: number; _order: string; _owner: string }
+        Returns: boolean
+      }
+      promo_weekly_attempt_watchdog: { Args: never; Returns: number }
+      promo_weekly_attention_admin_status: { Args: never; Returns: Json }
+      promo_weekly_begin_customer: {
+        Args: { _order: string; _profile: string; _reference: string }
+        Returns: boolean
+      }
+      promo_weekly_certifications_read: { Args: never; Returns: Json }
+      promo_weekly_classify_effect: {
+        Args: { _customer: string; _payment: string }
+        Returns: string
+      }
+      promo_weekly_cron_call: { Args: { _route: string }; Returns: number }
+      promo_weekly_customer_attention_note: {
+        Args: { _operational_failed?: boolean; _order: string; _result: string }
+        Returns: string
+      }
+      promo_weekly_customer_attention_pending: { Args: never; Returns: Json }
+      promo_weekly_customer_attention_status: { Args: never; Returns: Json }
+      promo_weekly_customer_intent_watchdog: { Args: never; Returns: number }
+      promo_weekly_cycle_claim: { Args: { _owner: string }; Returns: boolean }
+      promo_weekly_cycle_finish: {
+        Args: { _error: string; _owner: string; _results: Json }
+        Returns: boolean
+      }
+      promo_weekly_cycle_release: { Args: { _owner: string }; Returns: boolean }
+      promo_weekly_cycle_renew: { Args: { _owner: string }; Returns: boolean }
+      promo_weekly_due_date_complete: {
+        Args: { _operation: string; _result: Json }
+        Returns: boolean
+      }
+      promo_weekly_due_date_read: {
+        Args: { _operation: string }
+        Returns: Json
+      }
+      promo_weekly_due_date_reserve: { Args: { _record: Json }; Returns: Json }
+      promo_weekly_due_date_uncertain: {
+        Args: { _operation: string }
+        Returns: boolean
+      }
+      promo_weekly_event_claim: { Args: { _owner: string }; Returns: Json }
+      promo_weekly_event_complete: {
+        Args: { _event: string; _owner: string; _state: Json; _version: number }
+        Returns: boolean
+      }
+      promo_weekly_event_fail: {
+        Args: {
+          _error: string
+          _event: string
+          _owner: string
+          _permanent: boolean
+        }
+        Returns: boolean
+      }
+      promo_weekly_event_ingest: {
+        Args: { _event: string; _payload: Json }
+        Returns: boolean
+      }
+      promo_weekly_fenced_due_date_complete: {
+        Args: {
+          _operation: string
+          _payment: string
+          _result: Json
+          _token: string
+        }
+        Returns: boolean
+      }
+      promo_weekly_fenced_mirror: {
+        Args: {
+          _number: number
+          _order: string
+          _payment: string
+          _token: string
+        }
+        Returns: string
+      }
+      promo_weekly_guard_credential_set: {
+        Args: { _token_sha256: string }
+        Returns: undefined
+      }
+      promo_weekly_hmac_consume: {
+        Args: { _kid: string; _nonce: string; _ts: number }
+        Returns: string
+      }
+      promo_weekly_installed_release: { Args: never; Returns: Json }
+      promo_weekly_invoice_mirror: {
+        Args: { _number: number; _order: string }
+        Returns: string
+      }
+      promo_weekly_known_writers_certify: {
+        Args: { _expected: Json }
+        Returns: Json
+      }
+      promo_weekly_operational_proof: { Args: never; Returns: Json }
+      promo_weekly_operations_status: { Args: never; Returns: Json }
+      promo_weekly_owner_alert_ack: {
+        Args: { _event: string; _fingerprint: string; _message_id: string }
+        Returns: boolean
+      }
+      promo_weekly_owner_alert_capture: { Args: never; Returns: string }
+      promo_weekly_owner_alert_deadman: { Args: never; Returns: boolean }
+      promo_weekly_owner_alert_delivery_status: { Args: never; Returns: Json }
+      promo_weekly_owner_alert_read: { Args: never; Returns: Json }
+      promo_weekly_preflight_facts: {
+        Args: { _names: string[] }
+        Returns: Json
+      }
+      promo_weekly_preflight_facts_v2: {
+        Args: { _names: string[] }
+        Returns: Json
+      }
+      promo_weekly_profile_link_drift: { Args: never; Returns: Json }
+      promo_weekly_register_customer: {
+        Args: { _customer: string; _order: string; _profile: string }
+        Returns: boolean
+      }
+      promo_weekly_register_payment: {
+        Args: {
+          _customer: string
+          _number: number
+          _order: string
+          _payment: string
+          _reference: string
+        }
+        Returns: boolean
+      }
+      promo_weekly_route_legacy_event: {
+        Args: { _payload: Json }
+        Returns: string
+      }
+      promo_weekly_source_guard_observe: {
+        Args: { _observed: Json; _token: string }
+        Returns: Json
+      }
+      promo_weekly_source_guard_observe_fresh: {
+        Args: {
+          _declared_count: number
+          _observed: Json
+          _read_at: string
+          _token: string
+        }
+        Returns: Json
+      }
+      promo_weekly_sync_begin: { Args: { _payment: string }; Returns: string }
+      promo_weekly_sync_release: {
+        Args: { _payment: string; _token: string }
+        Returns: boolean
+      }
+      promo_weekly_sync_valid: {
+        Args: { _payment: string; _token: string }
+        Returns: boolean
       }
       recalculate_upsell_weights: { Args: never; Returns: Json }
       recheck_cobranca_reentry: { Args: never; Returns: number }
@@ -7972,6 +9033,362 @@ export type Database = {
           signed_at: string
           subject: string
         }[]
+      }
+      wm_assign_publicacao_responsavel: {
+        Args: { p_publicacao_id: string; p_target_user_id: string }
+        Returns: Json
+      }
+      wm_bot_attempt_for_search: {
+        Args: { p_search_id: string }
+        Returns: {
+          id: string
+          lead_id: string
+          state: string
+        }[]
+      }
+      wm_bot_begin_attempt: {
+        Args: {
+          p_lead_id: string
+          p_resend_claim_id?: string
+          p_search_id?: string
+          p_source: string
+        }
+        Returns: string
+      }
+      wm_bot_bind_search: {
+        Args: { p_attempt_id: string; p_lead_id: string; p_search_id: string }
+        Returns: boolean
+      }
+      wm_bot_latest: {
+        Args: { p_lead_ids: string[] }
+        Returns: {
+          actor_id: string | null
+          attempt_order: number
+          created_at: string
+          endpoint: string | null
+          failure_class: string | null
+          flow_failed: boolean
+          flow_state: string
+          http_status: number | null
+          id: string
+          lead_id: string
+          provider_accepted_at: string | null
+          resend_claim_id: string | null
+          result_code: string | null
+          search_id: string | null
+          source: string
+          state: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "lead_bot_attempts"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      wm_bot_mark_manual: {
+        Args: {
+          p_expected_attempt_id?: string
+          p_lead_id: string
+          p_state: string
+        }
+        Returns: string
+      }
+      wm_bot_record_result: {
+        Args: {
+          p_attempt_id: string
+          p_code?: string
+          p_event: string
+          p_http_status?: number
+        }
+        Returns: boolean
+      }
+      wm_classify_weekly_effect: {
+        Args: { _contract?: string; _customer?: string; _payment?: string }
+        Returns: string
+      }
+      wm_ensure_rpi_occurrence: {
+        Args: { p_entry_id: string }
+        Returns: string
+      }
+      wm_form_admin_health1509: { Args: never; Returns: Json }
+      wm_form_admin_page1454: {
+        Args: {
+          p_before_id?: string
+          p_before_time?: string
+          p_limit?: number
+          p_snapshot?: string
+        }
+        Returns: Json
+      }
+      wm_form_admin_period231126: {
+        Args: {
+          p_before_id?: string
+          p_before_time?: string
+          p_from?: string
+          p_limit?: number
+          p_snapshot?: string
+          p_to?: string
+        }
+        Returns: Json
+      }
+      wm_form_admin_projection1055: {
+        Args: { p_limit?: number }
+        Returns: {
+          acceptance_state: string
+          brand_name: string
+          business_area: string
+          checkout_observed: boolean
+          created_at: string
+          email: string
+          full_name: string
+          operation_id: string
+          phone: string
+          source: string
+        }[]
+      }
+      wm_form_begin_submission1625: {
+        Args: {
+          p_action: string
+          p_contract: string
+          p_input: Json
+          p_op: string
+          p_proof: string
+        }
+        Returns: string
+      }
+      wm_form_capture1055: {
+        Args: {
+          p_checkout?: boolean
+          p_input: Json
+          p_op: string
+          p_proof: string
+        }
+        Returns: Json
+      }
+      wm_form_capture1055_bak20261129: {
+        Args: {
+          p_checkout?: boolean
+          p_input: Json
+          p_op: string
+          p_proof: string
+        }
+        Returns: Json
+      }
+      wm_form_normalize_entry1055: { Args: { p: Json }; Returns: Json }
+      wm_form_normalize1055: { Args: { p: Json }; Returns: Json }
+      wm_form_note1509: { Args: { p_code: string }; Returns: undefined }
+      wm_form_observe_producer1055: {
+        Args: {
+          p_input: Json
+          p_lead: string
+          p_new_contract: string
+          p_op: string
+          p_proof: string
+        }
+        Returns: boolean
+      }
+      wm_form_prebody1509: { Args: never; Returns: string }
+      wm_form_reconcile1625: { Args: { p_contract: string }; Returns: boolean }
+      wm_form_signature_event1625: {
+        Args: {
+          p_contract: string
+          p_event_at: string
+          p_receipt?: string
+          p_source: string
+        }
+        Returns: boolean
+      }
+      wm_has_admin_module_permission: {
+        Args: { p_action?: string; p_module: string }
+        Returns: boolean
+      }
+      wm_is_promotion_weekly_invoice: {
+        Args: { p_id: string }
+        Returns: boolean
+      }
+      wm_link_rpi_occurrence: {
+        Args: { p_client_id: string; p_entry_id: string }
+        Returns: string
+      }
+      wm_ordinary_segregated_customer_bind: {
+        Args: { _customer: string; _hash: string; _reference: string }
+        Returns: boolean
+      }
+      wm_ordinary_segregated_customer_capture: { Args: never; Returns: Json }
+      wm_ordinary_segregated_customer_claim: {
+        Args: { _hash: string }
+        Returns: Json
+      }
+      wm_ordinary_segregated_customer_health: { Args: never; Returns: Json }
+      wm_process_client_permission: {
+        Args: { p_action?: string; p_client: string }
+        Returns: boolean
+      }
+      wm_publicacao_admin_directory: {
+        Args: never
+        Returns: {
+          email: string
+          full_name: string
+          user_id: string
+        }[]
+      }
+      wm_receiver_capacity_capture: { Args: never; Returns: Json }
+      wm_receiver_held_read: { Args: { _limit?: number }; Returns: Json }
+      wm_receiver_held_resolve_weekly_done: {
+        Args: { _event: string; _hash: string }
+        Returns: boolean
+      }
+      wm_receiver_retain: {
+        Args: { _payload: Json; _reason: string }
+        Returns: boolean
+      }
+      wm_receiver2251_begin_effects: {
+        Args: { _event: string; _owner: string }
+        Returns: boolean
+      }
+      wm_receiver2251_claim: { Args: { _owner: string }; Returns: Json }
+      wm_receiver2251_context: {
+        Args: { _event: string; _owner: string }
+        Returns: boolean
+      }
+      wm_receiver2251_effect_begin: {
+        Args: { _event: string; _hash: string; _key: string; _owner: string }
+        Returns: string
+      }
+      wm_receiver2251_effect_finish: {
+        Args: {
+          _event: string
+          _key: string
+          _owner: string
+          _response_hash: string
+          _state: string
+        }
+        Returns: boolean
+      }
+      wm_receiver2251_finish: {
+        Args: {
+          _error?: string
+          _event: string
+          _owner: string
+          _state: string
+        }
+        Returns: boolean
+      }
+      wm_receiver2251_ingest: { Args: { _payload: Json }; Returns: Json }
+      wm_receiver2252_effect_begin: {
+        Args: {
+          _event: string
+          _hash: string
+          _key: string
+          _owner: string
+          _path: string
+        }
+        Returns: string
+      }
+      wm_receiver2252_heartbeat: {
+        Args: { _event: string; _owner: string }
+        Returns: boolean
+      }
+      wm_receiver2252_scope: {
+        Args: {
+          _event: string
+          _expected?: number
+          _owner: string
+          _path: string
+        }
+        Returns: boolean
+      }
+      wm_receiver2252_seal: {
+        Args: { _event: string; _owner: string }
+        Returns: boolean
+      }
+      wm_record_rpi_manual_link: {
+        Args: { p_entry_id: string; p_pub_id: string }
+        Returns: undefined
+      }
+      wm_regua_claim_guarded: {
+        Args: never
+        Returns: {
+          agendado_para: string
+          claimed_at: string | null
+          created_at: string
+          erro: string | null
+          id: string
+          invoice_id: string
+          processado_em: string | null
+          resultado: Json | null
+          status: string
+          tentativas: number
+          tipo: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "cobranca_fila"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      wm_regua_guard_transition: {
+        Args: {
+          _action: string
+          _attempt: number
+          _claimed: string
+          _id: string
+        }
+        Returns: boolean
+      }
+      wm_regua_technical_capture: { Args: never; Returns: Json }
+      wm_regua_technical_health: { Args: never; Returns: Json }
+      wm_rpi_occurrence_date: {
+        Args: { p_entry_date: string; p_upload_id: string }
+        Returns: string
+      }
+      wm_rpi_safe_process: {
+        Args: { p_client_id: string; p_hint: string; p_process_number: string }
+        Returns: string
+      }
+      wm_save_admin_permissions_v1: {
+        Args: {
+          p_expected: Json
+          p_mode: string
+          p_permissions: Json
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      wm_update_publicacao: {
+        Args: { p_id: string; p_patch: Json }
+        Returns: string
+      }
+      wm_update_publicacoes: {
+        Args: { p_ids: string[]; p_patch: Json }
+        Returns: number
+      }
+      wm_update_rpi_entry: {
+        Args: { p_entry_id: string; p_patch: Json }
+        Returns: string
+      }
+      wm_weekly_effect_blocked: {
+        Args: {
+          _customer?: string
+          _customer_ref?: string
+          _invoice?: string
+          _payment?: string
+          _ref?: string
+        }
+        Returns: boolean
+      }
+      wm_weekly_owner_monitor_configure: {
+        Args: {
+          _max_age: number
+          _proof: string
+          _provenance: Json
+          _release: string
+          _task: string
+        }
+        Returns: boolean
       }
     }
     Enums: {
