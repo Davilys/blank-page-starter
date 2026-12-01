@@ -61,9 +61,6 @@ export function useClientProcessLookup() {
     if (hydrated.current.has(key)) return;
     if (inFlight.current.has(key)) return;
     hydrated.current.add(key);
-    // Função criada pela migration 20261101210000_client_process_lookups.sql;
-    // os tipos gerados do Supabase ainda não a conhecem.
-    // @ts-expect-error RPC nova, tipos gerados desatualizados
     const { data, error } = await supabase.rpc('get_client_process_lookup', {
       p_process_number: key,
     });

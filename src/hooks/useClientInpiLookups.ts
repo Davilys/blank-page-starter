@@ -15,9 +15,6 @@ export function useClientInpiLookups(userId?: string) {
     if (!userId) return;
     let cancelled = false;
     (async () => {
-      // Função criada pela migration 20261101210000_client_process_lookups.sql;
-      // os tipos gerados do Supabase ainda não a conhecem.
-      // @ts-expect-error RPC nova, tipos gerados desatualizados
       const { data, error } = await supabase.rpc('get_client_process_lookups');
       if (cancelled || error || !data) return;
       const map: Record<string, ProcessLookup> = {};

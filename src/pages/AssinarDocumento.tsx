@@ -13,6 +13,7 @@ import { Loader2, Download, Printer, CheckCircle, AlertCircle, FileText, CreditC
 import { QRCodeSVG } from 'qrcode.react';
 import webmarcasLogo from '@/assets/webmarcas-logo-new.png';
 import { buildContractVerificationUrl, getContractVerificationBaseUrl } from '@/lib/contractVerification';
+import { trackLead } from '@/lib/metaPixel';
 
 // NCL class descriptions
 const NCL_CLASS_DESCRIPTIONS: Record<number, string> = {

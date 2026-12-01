@@ -53,7 +53,6 @@ export function useClientInpiAutoSync(userId?: string | null) {
         );
         if (numbers.length === 0) return;
 
-        // @ts-expect-error RPC nova, tipos gerados desatualizados
         const { data: rows } = await supabase.rpc('get_client_process_lookups');
         const cutoff = Date.now() - CACHE_TTL_MS;
         const fresh = new Set<string>();

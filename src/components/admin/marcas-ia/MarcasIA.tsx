@@ -164,12 +164,13 @@ export default function MarcasIA() {
     if (!ramo.trim()) return;
     setChecks((c) => ({ ...c, [nome]: { kind: 'loading' } }));
     const res = await runConsultorIaSearch(nome, ramo.trim());
-    if (res.ok) {
+    if (res.ok === true) {
       const records = res.records ?? [];
       const exatas = records.filter((r) => (r.brand ?? '').trim().toLowerCase() === nome.trim().toLowerCase()).length;
       setChecks((c) => ({ ...c, [nome]: { kind: 'ok', total: res.total ?? records.length, exatas, fonte: res.baseUpdatedAt ?? 'base WebMarcas/INPI' } }));
     } else {
-      setChecks((c) => ({ ...c, [nome]: { kind: 'erro', message: res.error.message } }));
+      const message = res.error.message;
+      setChecks((c) => ({ ...c, [nome]: { kind: 'erro', message } }));
     }
   }
 
@@ -426,11 +427,10 @@ ${manual.tipografia.uso ?? ''}`);
             <div className="flex gap-2 border-t px-5 py-3">
               <Textarea
                 disabled={!!agenteOff}
-                placeholder={agenteOff ? 'BrandBot em ativação — aguarde a liberação.' : undefined}
+                placeholder={agenteOff ? 'BrandBot em ativação — aguarde a liberação.' : 'Responda o BrandBot aqui...'}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void sendChat(); } }}
-                placeholder="Responda o BrandBot aqui..."
                 className="min-h-[44px] flex-1 resize-none"
                 rows={1}
               />
