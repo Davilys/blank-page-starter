@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { buildAnnuityEmail, calcAnnuityDueDate, campaignStartDate, nowSaoPaulo, mergeSettings, validateSettings, periodLabel, boletoDescription, DEFAULT_SETTINGS, type AnnuitySettings } from "./rules.ts";
+import { buildAnnuityEmail, calcAnnuityDueDate, campaignStartDate, nowSaoPaulo, mergeSettings, validateSettings, periodLabel, boletoDescription, DEFAULT_SETTINGS, settingsForExercise, annuityBatchSize, annuitySender, type AnnuitySettings } from "./rules.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -13,18 +13,45 @@ const ASAAS_API_KEY = Deno.env.get("ASAAS_API_KEY") || "";
 const ASAAS_BASE = (Deno.env.get("ASAAS_ENV") || "production").toLowerCase() === "sandbox"
   ? "https://api-sandbox.asaas.com/v3" : "https://api.asaas.com/v3";
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") || "";
-const fromOf = (s: AnnuitySettings) => `${s.sender_name} <noreply@webmarcas.net>`;
+const fromOf = annuitySender;
 
-async function defaultSettings(): Promise<AnnuitySettings> {
+async function defaultSettings(exercicio = Number(nowSaoPaulo().date.slice(0, 4))): Promise<AnnuitySettings> {
   const { data } = await admin.from("annuity_settings").select("data").eq("id", 1).maybeSingle();
-  return mergeSettings(data?.data);
+  return settingsForExercise(data?.data, exercicio);
 }
 /** Configuração efetiva da campanha: cópia salva + colunas operacionais. */
 const campSettings = (c: any): AnnuitySettings => mergeSettings(c?.settings, {
-  amount_cents: c?.amount_cents, daily_hour: c?.daily_hour, daily_limit: c?.daily_limit,
+  amount_cents: c?.amount_cents, daily_hour: c?.daily_hour, daily_limit: c?.settings?.daily_limit === 0 ? 0 : c?.daily_limit,
 });
 const PAGE = 400;
 const BUDGET_MS = 100_000;
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+let nextAsaasRequest = 0;
+
+/** Compare-and-set keeps unlimited claims atomic without changing the legacy quota RPC. */
+async function claimUnlimited(campaignId: string) {
+  const now = new Date().toISOString();
+  const { data: candidates, error } = await admin.from("annuity_items").select("*")
+    .eq("campaign_id", campaignId).eq("eligibility", "eligible").eq("generation_status", "scheduled")
+    .or(`lease_until.is.null,lease_until.lt.${now}`).order("client_name").order("id").limit(annuityBatchSize(0));
+  if (error) throw error;
+  const claimed = [];
+  for (const it of candidates || []) {
+    const { data, error: claimError } = await admin.from("annuity_items").update({
+      generation_status: "processing", lease_until: new Date(Date.now() + 600_000).toISOString(), attempts: it.attempts + 1,
+    }).eq("id", it.id).eq("eligibility", "eligible").eq("generation_status", "scheduled")
+      .or(`lease_until.is.null,lease_until.lt.${now}`).select("*").maybeSingle();
+    if (claimError) throw claimError;
+    if (data) claimed.push(data);
+  }
+  return claimed;
+}
+
+async function releaseBatch(batch: any[]) {
+  if (!batch.length) return;
+  await admin.from("annuity_items").update({ generation_status: "scheduled", lease_until: null })
+    .in("id", batch.map((it) => it.id)).eq("generation_status", "processing");
+}
 
 const admin = createClient(SUPABASE_URL, SERVICE_KEY);
 const json = (b: unknown, status = 200) =>
@@ -37,7 +64,12 @@ const DEAD = ["CANCELLED", "CANCELED", "DELETED", "CANCELADO", "REFUNDED"];
 class AsaasError extends Error { status: number; body: any; uncertain: boolean;
   constructor(m: string, status: number, body: any, uncertain: boolean) { super(m); this.status = status; this.body = body; this.uncertain = uncertain; } }
 
-async function asaas(path: string, init: RequestInit = {}) {
+async function asaas(path: string, init: RequestInit = {}, paced = false) {
+  if (paced) {
+    const wait = Math.max(0, nextAsaasRequest - Date.now());
+    nextAsaasRequest = Date.now() + wait + 650;
+    await pause(wait);
+  }
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 20_000);
   let res: Response;
@@ -173,7 +205,8 @@ async function sendItemEmail(c: any, item: any, actor: string | null): Promise<s
     await admin.from("annuity_items").update({ email_status: "failed", last_error: "Serviço de e-mail não configurado." }).eq("id", item.id);
     return "failed";
   }
-  const ok = item.__test ? true : (await admin.rpc("annuity_reserve_email")).data;
+  const unlimited = campSettings(c).daily_limit === 0;
+  const ok = item.__test || unlimited ? true : (await admin.rpc("annuity_reserve_email")).data;
   if (ok !== true) { await admin.from("annuity_items").update({ email_status: "queued" }).eq("id", item.id); return "quota"; }
 
   let mail;
@@ -185,17 +218,23 @@ async function sendItemEmail(c: any, item: any, actor: string | null): Promise<s
   }
   await admin.from("annuity_items").update({ email_status: "sending" }).eq("id", item.id);
   try {
+    if (unlimited) await pause(650);
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `anuidade-${item.id}-${item.attempts}-${today}` },
       body: JSON.stringify({ from: fromOf(campSettings(c)), to: [item.client_email], reply_to: [campSettings(c).reply_to], subject: mail.subject, html: mail.html, text: mail.text }),
     });
     const body = await res.json().catch(() => ({}));
+    if (unlimited && res.status === 429) {
+      await admin.from("annuity_items").update({ email_status: "queued", last_error: "Resend limitou temporariamente os envios. Aguardando retomada." }).eq("id", item.id);
+      throw new AsaasError("Limite temporário do Resend; envio permanece na fila.", 429, body, false);
+    }
     if (!res.ok) throw new Error(body?.message || `Falha no envio (${res.status})`);
     await admin.from("annuity_items").update({ email_status: "accepted", email_sent_at: new Date().toISOString(), last_error: null }).eq("id", item.id);
     await logEvent(c.id, item.id, actor, "email_accepted", { provider_id: body?.id, subject: mail.subject });
     return "accepted";
   } catch (e) {
+    if (e instanceof AsaasError && e.status === 429) throw e;
     await admin.from("annuity_items").update({ email_status: "failed", last_error: `Cobrança gerada. Falha no envio do e-mail: ${(e as Error).message}` }).eq("id", item.id);
     await logEvent(c.id, item.id, actor, "email_failed", { error: (e as Error).message });
     return "failed";
@@ -203,15 +242,15 @@ async function sendItemEmail(c: any, item: any, actor: string | null): Promise<s
 }
 
 // ─────────────────────────── COBRANÇA ───────────────────────────
-async function ensureCustomer(clientId: string): Promise<string> {
+async function ensureCustomer(clientId: string, unlimited = false): Promise<string> {
   const { data: p } = await admin.from("profiles").select("full_name, email, cpf_cnpj, cpf, cnpj, asaas_customer_id, phone").eq("id", clientId).single();
   if (p?.asaas_customer_id) return p.asaas_customer_id;
   const doc = digits(p?.cpf_cnpj || p?.cnpj || p?.cpf);
-  const found = await asaas(`/customers?cpfCnpj=${doc}`);
+  const found = await asaas(`/customers?cpfCnpj=${doc}`, {}, unlimited);
   let id = found?.data?.find((x: any) => !x.deleted)?.id;
   if (!id) {
     const created = await asaas("/customers", { method: "POST", body: JSON.stringify({
-      name: p?.full_name, cpfCnpj: doc, email: p?.email, mobilePhone: digits(p?.phone) || undefined, notificationDisabled: true }) });
+      name: p?.full_name, cpfCnpj: doc, email: p?.email, mobilePhone: digits(p?.phone) || undefined, notificationDisabled: true }) }, unlimited);
     id = created.id;
   }
   await admin.from("profiles").update({ asaas_customer_id: id }).eq("id", clientId);
@@ -236,8 +275,8 @@ async function attachPayment(c: any, item: any, pay: any, actor: string | null, 
   return { ...item, asaas_payment_id: pay.id, invoice_id: inv?.id, boleto_url: pay.invoiceUrl || pay.bankSlipUrl, due_date: pay.dueDate, emitted_at: emitted };
 }
 
-async function findExisting(item: any) {
-  const r = await asaas(`/payments?externalReference=${encodeURIComponent(extRef(item))}`);
+async function findExisting(item: any, unlimited = false) {
+  const r = await asaas(`/payments?externalReference=${encodeURIComponent(extRef(item))}`, {}, unlimited);
   return (r?.data || []).find((p: any) => !p.deleted && p.status !== "DELETED") || null;
 }
 
@@ -248,15 +287,16 @@ async function processItem(c: any, item: any) {
     return;
   }
   try {
-    const customer = await ensureCustomer(item.client_id);
-    let pay = await findExisting(item);
+    const unlimited = campSettings(c).daily_limit === 0;
+    const customer = await ensureCustomer(item.client_id, unlimited);
+    let pay = await findExisting(item, unlimited);
     if (!pay) {
       const today = nowSaoPaulo().date;
       pay = await asaas("/payments", { method: "POST", body: JSON.stringify({
         customer, billingType: "BOLETO", value: Number((item.amount_cents / 100).toFixed(2)),
-        dueDate: calcAnnuityDueDate(today, campSettings(c).due_days, campSettings(c).weekend_shift),
+        dueDate: calcAnnuityDueDate(today, campSettings(c).due_days, campSettings(c).weekend_shift, campSettings(c).fixed_due_date),
         description: boletoDescription(campSettings(c), c.exercicio, c.period_label, item.brands),
-        externalReference: extRef(item) }) });
+        externalReference: extRef(item) }) }, unlimited);
     }
     const updated = await attachPayment(c, item, pay, null, "generated");
     await sendItemEmail(c, { ...updated, attempts: item.attempts }, null);
@@ -264,7 +304,7 @@ async function processItem(c: any, item: any) {
     const err = e as AsaasError;
     if (err.status === 429) {
       // Asaas rejeitou por limite: nada foi criado; devolve à fila para retomar depois.
-      await admin.from("annuity_items").update({ generation_status: "scheduled", last_error: err.message, lease_until: null }).eq("id", item.id);
+      await admin.from("annuity_items").update({ generation_status: "scheduled", last_error: err.message, lease_until: null }).eq("id", item.id).is("asaas_payment_id", null);
       await logEvent(c.id, item.id, null, "rate_limited", { error: err.message });
       throw err;
     }
@@ -281,7 +321,7 @@ async function processItem(c: any, item: any) {
 
 async function reconcileItem(c: any, item: any, actor: string | null) {
   try {
-    const pay = await findExisting(item);
+    const pay = await findExisting(item, campSettings(c).daily_limit === 0);
     if (pay) { const u = await attachPayment(c, item, pay, actor, "reconciled_found"); if (u.email_status !== "accepted") await sendItemEmail(c, u, actor); return "found"; }
     await admin.from("annuity_items").update({ generation_status: "failed", last_error: "Confirmado: a cobrança não foi criada no Asaas. Necessária nova tentativa ou geração manual." }).eq("id", item.id);
     await logEvent(c.id, item.id, actor, "reconciled_absent");
@@ -297,6 +337,7 @@ async function tick(): Promise<boolean> {
   const { date: today, hour } = nowSaoPaulo();
   for (const c0 of camps || []) {
     let c = c0;
+    const unlimited = campSettings(c).daily_limit === 0;
     while (!c.scan_done && Date.now() - started < BUDGET_MS) {
       const cont = await scanStep(c);
       const { data: fresh } = await admin.from("annuity_campaigns").select("*").eq("id", c.id).single();
@@ -310,12 +351,22 @@ async function tick(): Promise<boolean> {
     if (c.status !== "running") await admin.from("annuity_campaigns").update({ status: "running" }).eq("id", c.id);
     // E-mails que ficaram na fila por cota
     const { data: queued } = await admin.from("annuity_items").select("*").eq("campaign_id", c.id).eq("generation_status", "generated").eq("email_status", "queued").limit(20);
-    for (const it of queued || []) { if (Date.now() - started > BUDGET_MS) { more = true; break; } if (await sendItemEmail(c, it, null) === "quota") break; }
+    for (const it of queued || []) {
+      if (Date.now() - started > BUDGET_MS) { more = true; break; }
+      try { if (await sendItemEmail(c, it, null) === "quota") break; }
+      catch (e) { if (e instanceof AsaasError && e.status === 429) return false; throw e; }
+    }
     while (Date.now() - started < BUDGET_MS) {
-      const { data: batch } = await admin.rpc("annuity_claim_items", { p_campaign: c.id, p_limit: Math.min(10, c.daily_limit) });
+      const { data: batch } = unlimited
+        ? { data: await claimUnlimited(c.id) }
+        : await admin.rpc("annuity_claim_items", { p_campaign: c.id, p_limit: annuityBatchSize(c.daily_limit) });
       if (!batch?.length) break;
       try {
-        for (const it of batch) await processItem(c, it);
+        for (const it of batch) {
+          if (unlimited && Date.now() - started >= BUDGET_MS - 25_000) break;
+          await processItem(c, it);
+        }
+        if (unlimited) { await releaseBatch(batch); await pause(1000); }
       } catch (e) {
         if (e instanceof AsaasError && e.status === 429) {
           // Limite do Asaas: libera o restante do lote e pausa; o cron horário retoma.
@@ -329,7 +380,10 @@ async function tick(): Promise<boolean> {
     }
     const { count } = await admin.from("annuity_items").select("id", { count: "exact", head: true })
       .eq("campaign_id", c.id).in("generation_status", ["scheduled", "processing", "reconciling"]);
-    if (!count) await admin.from("annuity_campaigns").update({ status: "completed" }).eq("id", c.id);
+    const { count: queuedCount } = unlimited ? await admin.from("annuity_items").select("id", { count: "exact", head: true })
+      .eq("campaign_id", c.id).eq("email_status", "queued") : { count: 0 };
+    if (!count && !queuedCount) await admin.from("annuity_campaigns").update({ status: "completed" }).eq("id", c.id);
+    if (unlimited && (count || queuedCount)) more = true;
   }
   return more;
 }
@@ -380,10 +434,10 @@ serve(async (req) => {
         const { data: existing } = await admin.from("annuity_campaigns").select("*").eq("exercicio", ex).maybeSingle();
         let c = existing;
         if (!c) {
-          const d = await defaultSettings();
+          const d = await defaultSettings(ex);
           const { data, error } = await admin.from("annuity_campaigns").insert({
             exercicio: ex, status: "scanning", start_date: campaignStartDate(ex, d), period_label: periodLabel(d, ex),
-            amount_cents: d.amount_cents, daily_hour: d.daily_hour, daily_limit: d.daily_limit, settings: d,
+            amount_cents: d.amount_cents, daily_hour: d.daily_hour, daily_limit: d.daily_limit === 0 ? 200 : d.daily_limit, settings: d,
             contract_reference_date: `${ex}-12-05`, created_by: user.id,
           }).select("*").single();
           if (error) throw error; c = data;
@@ -410,7 +464,7 @@ serve(async (req) => {
         return json({ ok: true, status });
       }
       case "get_settings": {
-        const d = await defaultSettings();
+        const d = await defaultSettings(Number(body.exercicio) || undefined);
         let camp: any = null;
         if (body.campaign_id) {
           const { data: c } = await admin.from("annuity_campaigns").select("*").eq("id", body.campaign_id).maybeSingle();
@@ -420,7 +474,7 @@ serve(async (req) => {
       }
       case "save_settings": {
         const scope = String(body.scope || "default");
-        const s2 = mergeSettings(body.settings || {});
+        const s2 = mergeSettings(body.settings || {}, { preset_2026_applied: true });
         const problems = validateSettings(s2);
         if (problems.length) return json({ error: problems.join(" "), problems }, 422);
         if (scope === "default" || scope === "both") {
@@ -428,7 +482,7 @@ serve(async (req) => {
           await logEvent(null, null, user.id, "settings_default_updated", s2);
         }
         if ((scope === "campaign" || scope === "both") && body.campaign_id) {
-          const patch: any = { settings: s2, amount_cents: s2.amount_cents, daily_hour: s2.daily_hour, daily_limit: s2.daily_limit };
+          const patch: any = { settings: s2, amount_cents: s2.amount_cents, daily_hour: s2.daily_hour, daily_limit: s2.daily_limit === 0 ? 200 : s2.daily_limit };
           if (typeof body.start_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.start_date)) patch.start_date = body.start_date;
           if (typeof body.period_label === "string" && body.period_label.trim()) patch.period_label = body.period_label.trim().slice(0, 120);
           await admin.from("annuity_campaigns").update(patch).eq("id", body.campaign_id);
@@ -444,7 +498,7 @@ serve(async (req) => {
         if (!p) return json({ error: "Cliente não encontrado" }, 404);
         if (!validEmail(p.email)) return json({ error: "Cliente sem e-mail válido" }, 422);
         const { data: c0 } = await admin.from("annuity_campaigns").select("*").eq("exercicio", ex).maybeSingle();
-        const cfg = c0 ? campSettings(c0) : await defaultSettings();
+        const cfg = c0 ? campSettings(c0) : await defaultSettings(ex);
         const c = { id: c0?.id || null, exercicio: ex, period_label: c0?.period_label || periodLabel(cfg, ex), settings: cfg,
           amount_cents: cfg.amount_cents, daily_hour: cfg.daily_hour, daily_limit: cfg.daily_limit, created_by: user.id };
         const { data: procs } = await admin.from("brand_processes").select("brand_name").eq("user_id", p.id);
@@ -457,7 +511,7 @@ serve(async (req) => {
         if (!pay) {
           pay = await asaas("/payments", { method: "POST", body: JSON.stringify({
             customer, billingType: "BOLETO", value: Number((cfg.amount_cents / 100).toFixed(2)),
-            dueDate: calcAnnuityDueDate(today, cfg.due_days, cfg.weekend_shift),
+            dueDate: calcAnnuityDueDate(today, cfg.due_days, cfg.weekend_shift, cfg.fixed_due_date),
             description: boletoDescription(cfg, ex, c.period_label, brands), externalReference: ref }) });
         }
         await admin.from("invoices").upsert({
@@ -536,14 +590,14 @@ serve(async (req) => {
       }
       case "preview": case "test_email": {
         const { data: c } = body.campaign_id ? await admin.from("annuity_campaigns").select("*").eq("id", body.campaign_id).maybeSingle() : { data: null };
-        const cfg = body.settings ? mergeSettings(body.settings) : c ? campSettings(c) : await defaultSettings();
+        const cfg = body.settings ? mergeSettings(body.settings) : c ? campSettings(c) : await defaultSettings(Number(body.exercicio) || undefined);
         const ex = c?.exercicio || Number(body.exercicio) || Number(nowSaoPaulo().date.slice(0, 4));
         let item: any = null;
         if (body.item_id) ({ item } = await loadItem());
         const today = nowSaoPaulo().date;
         const mail = buildAnnuityEmail(cfg, { exercicio: ex, nome: item?.client_name || "Nome do Cliente",
           periodo: body.period_label || c?.period_label || periodLabel(cfg, ex),
-          vencimento: item?.due_date || calcAnnuityDueDate(today, cfg.due_days, cfg.weekend_shift),
+          vencimento: item?.due_date || calcAnnuityDueDate(today, cfg.due_days, cfg.weekend_shift, cfg.fixed_due_date),
           link: item?.boleto_url || "https://www.asaas.com/i/exemplo", valorCents: item?.amount_cents || cfg.amount_cents,
           marcas: item?.brands || ["MARCA EXEMPLO"] });
         if (action === "preview") return json({ ok: true, ...mail, sample: !item?.boleto_url, problems: validateSettings(cfg) });

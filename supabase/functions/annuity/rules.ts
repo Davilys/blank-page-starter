@@ -3,6 +3,7 @@ export const TZ = "America/Sao_Paulo";
 
 export interface AnnuitySettings {
   amount_cents: number; due_days: number; weekend_shift: boolean;
+  fixed_due_date: string | null; preset_2026_applied: boolean;
   start_day: number; start_month: number; daily_hour: number; daily_limit: number;
   period_label_tpl: string; boleto_description_tpl: string;
   email_subject_tpl: string; email_body_tpl: string; email_button_label: string; email_footer: string;
@@ -11,6 +12,7 @@ export interface AnnuitySettings {
 
 export const DEFAULT_SETTINGS: AnnuitySettings = {
   amount_cents: 39800, due_days: 5, weekend_shift: true,
+  fixed_due_date: null, preset_2026_applied: false,
   start_day: 10, start_month: 12, daily_hour: 9, daily_limit: 200,
   period_label_tpl: "Exercício {{exercicio}}",
   boleto_description_tpl: "Anuidade contratual WebMarcas — {{periodo_referencia}}",
@@ -43,11 +45,13 @@ export function mergeSettings(...parts: any[]): AnnuitySettings {
   return {
     amount_cents: int(raw.amount_cents, 500, 10_000_000, D.amount_cents),
     due_days: int(raw.due_days, 1, 60, D.due_days),
+    fixed_due_date: typeof raw.fixed_due_date === "string" && raw.fixed_due_date ? raw.fixed_due_date : null,
+    preset_2026_applied: raw.preset_2026_applied === true,
     weekend_shift: typeof raw.weekend_shift === "boolean" ? raw.weekend_shift : D.weekend_shift,
     start_day: int(raw.start_day, 1, 31, D.start_day),
     start_month: int(raw.start_month, 1, 12, D.start_month),
     daily_hour: int(raw.daily_hour, 0, 23, D.daily_hour),
-    daily_limit: int(raw.daily_limit, 1, 200, D.daily_limit),
+    daily_limit: int(raw.daily_limit, 0, 200, D.daily_limit),
     period_label_tpl: str(raw.period_label_tpl, D.period_label_tpl, 120),
     boleto_description_tpl: str(raw.boleto_description_tpl, D.boleto_description_tpl, 400),
     email_subject_tpl: str(raw.email_subject_tpl, D.email_subject_tpl, 200),
@@ -64,6 +68,7 @@ export function mergeSettings(...parts: any[]): AnnuitySettings {
 /** Problemas que impedem salvar o modelo. */
 export function validateSettings(s: AnnuitySettings): string[] {
   const p: string[] = [];
+  if (s.fixed_due_date && (!/^\d{4}-\d{2}-\d{2}$/.test(s.fixed_due_date) || !Number.isFinite(Date.parse(s.fixed_due_date)) || new Date(s.fixed_due_date).toISOString().slice(0, 10) !== s.fixed_due_date)) p.push("Data de vencimento fixa inválida.");
   if (!/\{\{\s*(link_boleto|botao_boleto)\s*\}\}/.test(s.email_body_tpl)) p.push("O texto do e-mail precisa conter {{botao_boleto}} ou {{link_boleto}}.");
   if (!/\{\{\s*nome_cliente\s*\}\}/.test(s.email_body_tpl)) p.push("O texto do e-mail precisa conter {{nome_cliente}}.");
   const unknown = [...(s.email_body_tpl + s.email_subject_tpl + s.boleto_description_tpl + s.period_label_tpl).matchAll(/\{\{\s*([a-z_]+)\s*\}\}/g)]
@@ -83,7 +88,8 @@ export function nowSaoPaulo(d: Date = new Date()): { date: string; hour: number 
 }
 
 /** Emissão + N dias corridos; com ajuste, sexta/sábado/domingo passam para a segunda seguinte. */
-export function calcAnnuityDueDate(emission: string, dueDays = 5, weekendShift = true): string {
+export function calcAnnuityDueDate(emission: string, dueDays = 5, weekendShift = true, fixedDueDate?: string | null): string {
+  if (fixedDueDate) return fixedDueDate;
   const [y, m, d] = emission.split("-").map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d + dueDays));
   if (weekendShift) {
@@ -97,6 +103,17 @@ export const campaignStartDate = (exercicio: number, s: AnnuitySettings = DEFAUL
   const last = new Date(Date.UTC(exercicio, s.start_month, 0)).getUTCDate();
   return `${exercicio}-${String(s.start_month).padStart(2, "0")}-${String(Math.min(s.start_day, last)).padStart(2, "0")}`;
 };
+
+/** Apenas o modelo de 2026 recebe o novo padrão; edições salvas prevalecem. */
+export function settingsForExercise(raw: unknown, exercicio: number): AnnuitySettings {
+  const s = mergeSettings(raw);
+  return exercicio === 2026 && !s.preset_2026_applied
+    ? mergeSettings(s, { start_day: 2, start_month: 12, daily_hour: 9, daily_limit: 0, amount_cents: 39800, fixed_due_date: "2026-12-10", preset_2026_applied: true })
+    : s;
+}
+
+export const annuityBatchSize = (dailyLimit: number) => dailyLimit === 0 ? 10 : Math.min(10, dailyLimit);
+export const annuitySender = (s: AnnuitySettings) => `${s.sender_name} <ola@webmarcas.net>`;
 
 export const fmtBR = (iso: string) => { const [y, m, d] = iso.split("-"); return `${d}/${m}/${y}`; };
 export const brl = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });

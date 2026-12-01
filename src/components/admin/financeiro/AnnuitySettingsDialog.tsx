@@ -40,7 +40,7 @@ export function AnnuitySettingsDialog({ open, onOpenChange, call, campaign, exer
   useEffect(() => {
     if (!open) return;
     setS(null);
-    call('get_settings', { campaign_id: campaign?.id }).then((r) => {
+    call('get_settings', { campaign_id: campaign?.id, exercicio }).then((r) => {
       const base = r.campaign || r.defaults;
       setS(base); setFactory(r.factory);
       setAmount((base.amount_cents / 100).toFixed(2).replace('.', ','));
@@ -107,12 +107,14 @@ export function AnnuitySettingsDialog({ open, onOpenChange, call, campaign, exer
               <TabsContent value="cobranca" className="space-y-4 pt-3">
                 <div className="grid grid-cols-2 gap-3">
                   <div><Label>Valor da anuidade (R$)</Label><Input value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
-                  <div><Label>Dias para vencer após a emissão</Label><Input type="number" min={1} max={60} value={s.due_days} onChange={(e) => set('due_days', Number(e.target.value))} /></div>
+                  <div><Label>Dias para vencer após a emissão</Label><Input type="number" min={1} max={60} disabled={!!s.fixed_due_date} value={s.due_days} onChange={(e) => set('due_days', Number(e.target.value))} /></div>
                 </div>
+                <div><Label htmlFor="annuity-fixed-due">Data de vencimento fixa</Label><Input id="annuity-fixed-due" type="date" value={s.fixed_due_date || ''} onChange={(e) => set('fixed_due_date', e.target.value || null)} />
+                  <p className="mt-1 text-xs text-muted-foreground">Opcional. Quando preenchida, vale para todos os boletos, sem ajuste para segunda-feira.</p></div>
                 <div className="flex items-center justify-between rounded-lg border p-3">
                   <div><div className="text-sm font-medium">Passar para segunda se cair em sexta, sábado ou domingo</div>
-                    <div className="text-xs text-muted-foreground">Ex.: emissão hoje ({fmtBR(today)}) → vence {fmtBR(calcAnnuityDueDate(today, Number(s.due_days) || 5, !!s.weekend_shift))}</div></div>
-                  <Switch checked={!!s.weekend_shift} onCheckedChange={(v) => set('weekend_shift', v)} />
+                    <div className="text-xs text-muted-foreground">Vencimento: {fmtBR(calcAnnuityDueDate(today, Number(s.due_days) || 5, !!s.weekend_shift, s.fixed_due_date))}</div></div>
+                  <Switch disabled={!!s.fixed_due_date} checked={!!s.weekend_shift} onCheckedChange={(v) => set('weekend_shift', v)} />
                 </div>
                 <div><Label>Descrição do boleto no Asaas</Label>
                   <Input value={s.boleto_description_tpl} onFocus={() => setFocusField('boleto_description_tpl')} onChange={(e) => set('boleto_description_tpl', e.target.value)} />
@@ -128,7 +130,8 @@ export function AnnuitySettingsDialog({ open, onOpenChange, call, campaign, exer
                       <SelectContent>{MONTHS.map((m, i) => <SelectItem key={m} value={String(i + 1)}>{m}</SelectItem>)}</SelectContent>
                     </Select></div>
                   <div><Label>Horário diário dos lotes (h)</Label><Input type="number" min={0} max={23} value={s.daily_hour} onChange={(e) => set('daily_hour', Number(e.target.value))} /></div>
-                  <div><Label>Clientes por dia (até 200)</Label><Input type="number" min={1} max={200} value={s.daily_limit} onChange={(e) => set('daily_limit', Math.min(200, Number(e.target.value)))} /></div>
+                  <div><Label htmlFor="annuity-daily-limit">Clientes por dia (0 = ilimitado)</Label><Input id="annuity-daily-limit" type="number" min={0} max={200} value={s.daily_limit} onChange={(e) => set('daily_limit', Math.max(0, Math.min(200, Number(e.target.value))))} />
+                    <p className="mt-1 text-xs text-muted-foreground">{s.daily_limit === 0 ? 'Ilimitado: todos os elegíveis, em pequenos lotes com pausas.' : 'De 1 a 200 clientes por dia.'}</p></div>
                 </div>
                 <div><Label>Nome do período (padrão)</Label><Input value={s.period_label_tpl} onChange={(e) => set('period_label_tpl', e.target.value)} />
                   <p className="mt-1 text-xs text-muted-foreground">Use {'{{exercicio}}'} para o ano. Ex.: “Exercício {'{{exercicio}}'}”.</p></div>

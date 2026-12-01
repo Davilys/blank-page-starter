@@ -17,7 +17,7 @@ import {
   ArrowLeft, CalendarClock, Download, Eye, Loader2, Mail, Pause, Play, RefreshCw, Search, Settings, Sparkles, XCircle,
   ExternalLink, Link2, RotateCcw, AlertTriangle, CheckCircle2,
 } from 'lucide-react';
-import { calcAnnuityDueDate, campaignStartDate, fmtBR, todaySaoPaulo } from '@/lib/annuity';
+import { calcAnnuityDueDate, campaignStartDate, fmtBR, todaySaoPaulo, settingsForExercise, mergeSettings } from '@/lib/annuity';
 import { cn } from '@/lib/utils';
 import { AnnuitySettingsDialog } from '@/components/admin/financeiro/AnnuitySettingsDialog';
 
@@ -125,7 +125,7 @@ export default function FinanceiroAnuidade() {
     const { data: q } = await supabase.from('annuity_daily_quota' as any).select('clients_used, emails_used').eq('day', todaySaoPaulo()).maybeSingle();
     setQuota((q as any) || { clients_used: 0, emails_used: 0 });
     const { data: st } = await supabase.from('annuity_settings' as any).select('data').eq('id', 1).maybeSingle();
-    setDefaults(((st as any)?.data) || {});
+    setDefaults(settingsForExercise((st as any)?.data, exercicio));
     setLoading(false);
   }, [exercicio]);
 
@@ -157,13 +157,15 @@ export default function FinanceiroAnuidade() {
   };
 
   const today = todaySaoPaulo();
-  const startDate = campaign?.start_date || (() => {
-    const m = Number(defaults.start_month) || 12; const d = Number(defaults.start_day) || 10;
-    return defaults.start_month ? `${exercicio}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : campaignStartDate(exercicio);
-  })();
-  const dueDays = Number(campaign?.settings?.due_days ?? defaults.due_days) || 5;
-  const weekendShift = (campaign?.settings?.weekend_shift ?? defaults.weekend_shift) !== false;
-  const amountCents = campaign?.amount_cents || defaults.amount_cents || 39800;
+  const effectiveSettings = campaign ? mergeSettings(campaign.settings, {
+    amount_cents: campaign.amount_cents, daily_hour: campaign.daily_hour,
+    daily_limit: campaign.settings?.daily_limit === 0 ? 0 : campaign.daily_limit,
+  }) : settingsForExercise(defaults, exercicio);
+  const startDate = campaign?.start_date || campaignStartDate(exercicio, effectiveSettings);
+  const dueDays = effectiveSettings.due_days;
+  const weekendShift = effectiveSettings.weekend_shift;
+  const fixedDueDate = effectiveSettings.fixed_due_date;
+  const amountCents = effectiveSettings.amount_cents;
 
   const stats = useMemo(() => {
     const s = { total: items.length, elig: 0, excl: 0, review: 0, gen: 0, fail: 0, mail: 0, mailFail: 0, pend: 0, over: 0, paid: 0, sched: 0, paidCents: 0, openCents: 0 };
@@ -181,9 +183,9 @@ export default function FinanceiroAnuidade() {
     return s;
   }, [items]);
 
-  const dailyLimit = campaign?.daily_limit || defaults.daily_limit || 200;
-  const usedToday = quota?.clients_used || 0;
-  const daysLeft = Math.ceil(stats.sched / dailyLimit);
+  const dailyLimit = effectiveSettings.daily_limit;
+  const usedToday = dailyLimit === 0 ? items.filter((it) => it.emitted_at?.slice(0, 10) === today).length : quota?.clients_used || 0;
+  const daysLeft = dailyLimit === 0 ? 1 : Math.ceil(stats.sched / dailyLimit);
   const forecast = (() => {
     if (!stats.sched) return '—';
     const base = today > startDate ? today : startDate;
@@ -245,7 +247,7 @@ export default function FinanceiroAnuidade() {
     { label: 'Pendentes', value: stats.pend, sub: brl(stats.openCents) },
     { label: 'Vencidas', value: stats.over },
     { label: 'Pagas', value: stats.paid, sub: brl(stats.paidCents) },
-    { label: 'Processados hoje', value: usedToday, sub: `Saldo diário: ${Math.max(0, 200 - usedToday)}` },
+    { label: 'Processados hoje', value: usedToday, sub: dailyLimit === 0 ? "Sem limite diário" : `Saldo diário: ${Math.max(0, 200 - usedToday)}` },
     { label: 'Previsão de conclusão', value: forecast, sub: stats.sched ? `${stats.sched} na fila` : undefined },
   ];
 
@@ -311,14 +313,14 @@ export default function FinanceiroAnuidade() {
                 {campaign && today < startDate && campaign.status !== 'cancelled' && <span className="ml-2 text-primary">Programado para {fmtBR(startDate)}</span>}
               </div>
               <div className="text-xs text-muted-foreground">
-                Início: {fmtBR(startDate)} às {String(campaign?.daily_hour ?? 9).padStart(2, '0')}h · Até {dailyLimit} clientes/dia · Valor {brl(amountCents)}
+                Início: {fmtBR(startDate)} às {String(effectiveSettings.daily_hour).padStart(2, '0')}h · {dailyLimit === 0 ? "Clientes por dia: ilimitado" : `Até ${dailyLimit} clientes/dia`} · Valor {brl(amountCents)}
                 {campaign?.last_scan_at && <> · Última varredura: {new Date(campaign.last_scan_at).toLocaleString('pt-BR')}</>}
               </div>
             </div>
           </div>
           <div className="text-xs text-muted-foreground md:text-right max-w-md">
-            Vencimento: {dueDays} dias corridos após a emissão.{weekendShift && ' Se cair na sexta, sábado ou domingo, passa para segunda-feira.'}
-            <span className="block">Ex.: emissão hoje ({fmtBR(today)}) → vence {fmtBR(calcAnnuityDueDate(today, dueDays, weekendShift))}.</span>
+            Vencimento: {fixedDueDate ? fmtBR(fixedDueDate) : <>{dueDays} dias corridos após a emissão.{weekendShift && ' Se cair na sexta, sábado ou domingo, passa para segunda-feira.'}</>}
+            {!fixedDueDate && <span className="block">Ex.: emissão hoje ({fmtBR(today)}) → vence {fmtBR(calcAnnuityDueDate(today, dueDays, weekendShift))}.</span>}
           </div>
         </div>
         {campaign && (
@@ -355,7 +357,7 @@ export default function FinanceiroAnuidade() {
           <h2 className="mt-3 text-lg font-semibold">Nenhuma campanha para o exercício {exercicio}</h2>
           <p className="mx-auto mt-1 max-w-lg text-sm text-muted-foreground">
             Ao clicar em “Gerar anuidade {exercicio}”, o sistema faz uma varredura completa e atualizada de todos os clientes, revalida contratos e distratos e monta a fila.
-            Nenhum boleto é emitido antes de {fmtBR(startDate)}.
+            Nenhum boleto é emitido antes de {fmtBR(startDate)} às {String(effectiveSettings.daily_hour).padStart(2, '0')}h (São Paulo).
           </p>
         </Card>
       ) : (
@@ -494,7 +496,7 @@ export default function FinanceiroAnuidade() {
                 {['failed', 'manual'].includes(selected.generation_status) && (
                   <Card className="p-3 space-y-2">
                     <div className="flex items-center gap-2 font-medium"><Link2 className="h-4 w-4" /> Vincular cobrança manual</div>
-                    <p className="text-xs text-muted-foreground">Gere no Asaas: {brl(selected.amount_cents)}, boleto, “Anuidade contratual WebMarcas — {campaign?.period_label}”, vencimento {fmtBR(calcAnnuityDueDate(today, dueDays, weekendShift))} (se emitido hoje).</p>
+                    <p className="text-xs text-muted-foreground">Gere no Asaas: {brl(selected.amount_cents)}, boleto, “Anuidade contratual WebMarcas — {campaign?.period_label}”, vencimento {fmtBR(calcAnnuityDueDate(today, dueDays, weekendShift, fixedDueDate))} (se emitido hoje).</p>
                     <Input placeholder="ID da cobrança (pay_...)" value={linkId} onChange={(e) => setLinkId(e.target.value)} />
                     <label className="flex items-center gap-2 text-xs"><Checkbox checked={linkEmailSent} onCheckedChange={(v) => setLinkEmailSent(!!v)} /> O e-mail já foi enviado pelo Asaas</label>
                     <Button size="sm" disabled={!linkId || !!busy} onClick={() => run('link', () => call('link_manual', { item_id: selected.id, payment_id: linkId, email_sent_in_asaas: linkEmailSent }), 'Cobrança vinculada')}>Vincular</Button>

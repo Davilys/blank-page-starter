@@ -22,3 +22,7 @@
 - [ ] 8. PDF: índice com localização do anexo; carimbo de minuta só cai com conferência registrada
 - [ ] 9. Histórico preservado: regeneração cria nova versão
 - [ ] 10. Typecheck/build e publicação do frontend e das funções alteradas
+
+## Anuidades — ajuste mínimo de configurações
+- [x] Permitir ilimitado, vencimento fixo e padrão 2026, sem executar emissão/envio.
+- [x] 26 testes de regras aprovados; conferência autenticada indisponível; erros prévios fora de anuidades impedem validação global.
