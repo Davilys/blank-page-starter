@@ -30,13 +30,42 @@ export default function MarketingOverview() {
     },
   });
 
+  // Receita Total vem do CRM (faturas pagas), não da Meta: a Meta não
+  // conhece a receita, e o sync nunca preenche c.revenue (sempre R$ 0).
+  const { data: paidRevenue = 0 } = useQuery({
+    queryKey: ['marketing-paid-revenue'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('invoices')
+        .select('amount')
+        .eq('status', 'paid');
+      if (error) throw error;
+      return (data || []).reduce((s, i) => s + Number(i.amount || 0), 0);
+    },
+  });
+
+  // Estado da conexão Meta (para o banner de "não configurado").
+  const { data: config } = useQuery({
+    queryKey: ['marketing-config'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('marketing_config')
+        .select('is_connected, last_sync')
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+
   const totalSpend = campaigns.reduce((s, c) => s + Number(c.spend || 0), 0);
   const totalLeads = campaigns.reduce((s, c) => s + Number(c.leads_count || 0), 0);
-  const totalRevenue = campaigns.reduce((s, c) => s + Number(c.revenue || 0), 0);
+  const totalRevenue = paidRevenue;
   const totalClicks = campaigns.reduce((s, c) => s + Number(c.clicks || 0), 0);
   const avgCPL = totalLeads > 0 ? totalSpend / totalLeads : 0;
   const roi = totalSpend > 0 ? ((totalRevenue - totalSpend) / totalSpend) * 100 : 0;
   const conversionRate = totalClicks > 0 ? (totalLeads / totalClicks) * 100 : 0;
+  const notConfigured = !config?.is_connected || campaigns.length === 0;
 
   const kpis = [
     { label: 'Investimento Total', value: `R$ ${totalSpend.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, icon: DollarSign, color: 'text-red-500', bg: 'bg-red-100 dark:bg-red-900/30' },
@@ -84,6 +113,25 @@ export default function MarketingOverview() {
 
   return (
     <div className="space-y-6">
+      {/* Banner de integração não configurada */}
+      {notConfigured && (
+        <Card className="border-amber-500/40 bg-amber-500/5">
+          <CardContent className="p-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="h-5 w-5 text-amber-500 mt-0.5 shrink-0" />
+              <div>
+                <p className="font-medium text-sm text-foreground">Integração Meta Ads não configurada</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {config?.is_connected
+                    ? 'Nenhuma campanha sincronizada ainda. Vá na aba Config e clique em "Sincronizar Campanhas".'
+                    : 'Preencha o Pixel e o ID da conta de anúncios na aba Config e configure o token de acesso (META_ACCESS_TOKEN) como secret no Supabase. Sem isso, investimento e leads ficam zerados.'}
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* AI Executive Summary */}
       {aiSummary && (
         <Card className="border-primary/20 bg-primary/5">

@@ -63,6 +63,30 @@ export default function PixelEventTracking() {
     }
   };
 
+  // Varredura de conversões: envia Purchase à Meta para leads com
+  // status='convertido' que ainda não foram enviados (idempotente por
+  // event_id). É assim que a conversão chega à Meta — nenhum evento é
+  // enviado automaticamente na conversão do lead.
+  const [scanning, setScanning] = useState(false);
+  const [scanResult, setScanResult] = useState<{ sent: number; failed: number; scanned: number } | null>(null);
+
+  const runConversionScan = async () => {
+    setScanning(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('meta-capi-scan', {
+        body: { action: 'scan' },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setScanResult({ sent: data.sent ?? 0, failed: data.failed ?? 0, scanned: data.scanned ?? 0 });
+      toast.success(`${data.sent ?? 0} conversão(ões) enviada(s) à Meta${(data.failed ?? 0) > 0 ? ` — ${data.failed} falharam` : ''}`);
+    } catch (err: any) {
+      toast.error(`Erro: ${err.message}`);
+    } finally {
+      setScanning(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <Card>
@@ -123,13 +147,29 @@ export default function PixelEventTracking() {
         <CardContent className="p-4">
           <div className="flex items-start gap-3">
             <CheckCircle2 className="h-5 w-5 text-emerald-500 mt-0.5" />
-            <div>
-              <p className="font-medium text-sm text-foreground">Automação de Eventos</p>
+            <div className="flex-1">
+              <p className="font-medium text-sm text-foreground">Envio de Conversões (leads que viraram clientes)</p>
               <p className="text-xs text-muted-foreground mt-1">
-                Os eventos são enviados automaticamente quando as ações correspondentes ocorrem no CRM.
+                Quando um lead vira cliente no CRM, o evento Purchase é enviado à Meta pela varredura abaixo
+                (até 25 por vez, sem duplicar). Os dados do usuário (email, telefone) são hasheados com SHA-256 antes do envio.
                 Use o botão "Testar" para enviar um evento de teste e verificar a integração com o Meta Pixel.
-                Os dados do usuário (email, telefone) são hasheados com SHA-256 antes do envio.
               </p>
+              <div className="flex items-center gap-3 mt-3">
+                <Button size="sm" onClick={runConversionScan} disabled={scanning}>
+                  {scanning ? (
+                    <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                  ) : (
+                    <Send className="h-3 w-3 mr-1" />
+                  )}
+                  Enviar conversões pendentes
+                </Button>
+                {scanResult && (
+                  <span className="text-xs text-muted-foreground">
+                    Última varredura: {scanResult.scanned} verificadas, {scanResult.sent} enviadas
+                    {scanResult.failed > 0 ? `, ${scanResult.failed} falharam` : ''}.
+                  </span>
+                )}
+              </div>
             </div>
           </div>
         </CardContent>
