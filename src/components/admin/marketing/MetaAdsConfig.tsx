@@ -28,6 +28,11 @@ export default function MetaAdsConfig() {
       if (data) {
         setPixelId(data.meta_pixel_id || '');
         setBusinessId(data.meta_business_id || '');
+      } else {
+        // Sem configuração salva: pré-preenche os IDs conhecidos da conta
+        // WebRegistro99 (não são segredo). O token continua fora da tela.
+        setPixelId('257440690498371');
+        setBusinessId('390447185978015');
       }
       return data;
     },
@@ -162,7 +167,7 @@ export default function MetaAdsConfig() {
             <li>Acesse o <strong>Meta Business Suite</strong> e copie o ID da conta de anúncios</li>
             <li>Acesse o <strong>Meta Events Manager</strong> e copie o ID do Pixel</li>
             <li>Gere um <strong>Access Token</strong> de longa duração: Meta Business Settings → System Users → Gerar Token</li>
-            <li>Configure o Access Token como <strong>META_ACCESS_TOKEN</strong> e o Pixel como <strong>META_PIXEL_ID</strong> nas configurações de segredos do backend (Lovable Cloud → Secrets)</li>
+            <li>Configure o Access Token como <strong>META_ACCESS_TOKEN</strong> e o Pixel como <strong>META_PIXEL_ID</strong> nas configurações de segredos do backend (Lovable Cloud → Secrets). Para a API de Conversões, gere também o token em Events Manager → Pixel → API de Conversões e configure como <strong>META_CAPI_TOKEN</strong> (se não houver, o META_ACCESS_TOKEN é usado)</li>
             <li>Após configurar, clique em <strong>Sincronizar Campanhas</strong> para importar dados</li>
           </ol>
           <div className="mt-3 p-3 rounded-md bg-amber-500/10 border border-amber-500/20">
